@@ -8,6 +8,7 @@ const compression = require('compression');
 const morgan = require('morgan');
 const path = require('path');
 require('dotenv').config();
+const sessionSecret = require('./src/config/sessionSecret')(process.env.SESSION_SECRET);
 
 require('./src/config/database');
 const authRoutes = require('./src/routes/auth');
@@ -89,7 +90,7 @@ app.use(express.json());
 app.use(
   session({
     store: new SqliteStore({ db: 'civic_education.db' }),
-    secret: process.env.SESSION_SECRET || 'change-this-in-production',
+    secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -116,10 +117,7 @@ app.use((req, res, next) => {
   res.locals.user = req.session.userId ? req.session : null;
   res.locals.isAuthenticated = !!req.session.userId;
   res.locals.session = req.session;
-  res.locals.isAdmin =
-    !!req.session?.email &&
-    !!process.env.ADMIN_EMAIL &&
-    req.session.email.toLowerCase() === process.env.ADMIN_EMAIL.toLowerCase();
+  res.locals.isAdmin = false;
   try {
     res.locals.csrfToken = req.csrfToken();
   } catch (e) {

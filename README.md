@@ -264,12 +264,23 @@ Create a `.env` file in the project root:
 ```env
 PORT=5000
 NODE_ENV=development
-SESSION_SECRET=your-strong-secret
-ADMIN_EMAIL=admin@example.com
+SESSION_SECRET=
 MAX_CONCURRENT_USERS=0
 ADAPTIVE_QUIZ_QUESTION_COUNT=12
 MAX_PORT_RETRIES=10
 ```
+
+Generate a session secret with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` and set `SESSION_SECRET` to the output. The server refuses to start if the secret is missing or shorter than 32 bytes.
+
+### Admin Account Provisioning
+
+New accounts are always created without administrator privileges. After verifying an account through a trusted process and gaining direct access to the SQLite database, grant access by setting `is_admin` for that account's user ID:
+
+```sql
+UPDATE users SET is_admin = 1 WHERE id = 1;
+```
+
+Replace `1` with the verified account's ID. Existing accounts are not automatically promoted; the application adds the `is_admin` column with a default of `0` when it starts.
 
 ### Run
 

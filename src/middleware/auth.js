@@ -1,10 +1,28 @@
 // Middleware to check if user is authenticated
+const User = require('../models/User');
+const { destroySession } = require('../services/authAccountService');
+
 function isAuthenticated(req, res, next) {
-  if (req.session && req.session.userId) {
-    return next();
+  if (!req.session || !req.session.userId) {
+    if (req.session) {
+      req.session.returnTo = req.originalUrl;
+    }
+    return res.redirect('/auth/login');
   }
-  req.session.returnTo = req.originalUrl;
-  res.redirect('/auth/login');
+
+  return User.findById(req.session.userId)
+    .then((user) => {
+      if (!user || user.is_disabled) {
+        return destroySession(req).then(() => res.redirect('/auth/login'));
+      }
+
+      req.user = user;
+      if (res.locals) {
+        res.locals.isAdmin = Boolean(user.is_admin);
+      }
+      return next();
+    })
+    .catch(next);
 }
 
 // Middleware to check if user is already logged in (for login/register pages)
@@ -16,13 +34,7 @@ function isNotAuthenticated(req, res, next) {
 }
 
 function isAdmin(req, res, next) {
-  const adminEmail = process.env.ADMIN_EMAIL;
-  if (!adminEmail) {
-    return res.status(403).render('403');
-  }
-
-  const sessionEmail = req.session?.email;
-  if (sessionEmail && sessionEmail.toLowerCase() === adminEmail.toLowerCase()) {
+  if (req.user && req.user.is_admin) {
     return next();
   }
 

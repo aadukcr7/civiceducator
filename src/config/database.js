@@ -23,6 +23,7 @@ db.serialize(() => {
       email TEXT UNIQUE NOT NULL,
       password TEXT NOT NULL,
       is_disabled INTEGER DEFAULT 0,
+      is_admin INTEGER NOT NULL DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `,
@@ -48,6 +49,17 @@ db.serialize(() => {
           console.error('Error adding is_disabled column:', alterErr.message);
         } else {
           console.log('Added is_disabled column to users table');
+        }
+      });
+    }
+
+    const hasAdmin = columns.some((col) => col.name === 'is_admin');
+    if (!hasAdmin) {
+      db.run('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0', (alterErr) => {
+        if (alterErr) {
+          console.error('Error adding is_admin column:', alterErr.message);
+        } else {
+          console.log('Added is_admin column to users table');
         }
       });
     }

@@ -11,7 +11,7 @@ class User {
           return reject(err);
         }
 
-        const sql = 'INSERT INTO users (username, email, password) VALUES (?, ?, ?)';
+        const sql = 'INSERT INTO users (username, email, password, is_admin) VALUES (?, ?, ?, 0)';
         db.run(sql, [username, email, hashedPassword], function (err) {
           if (err) {
             return reject(err);
@@ -51,7 +51,8 @@ class User {
   // Find user by ID
   static async findById(id) {
     return new Promise((resolve, reject) => {
-      const sql = 'SELECT id, username, email, is_disabled, created_at FROM users WHERE id = ?';
+      const sql =
+        'SELECT id, username, email, is_disabled, is_admin, created_at FROM users WHERE id = ?';
       db.get(sql, [id], (err, row) => {
         if (err) {
           return reject(err);

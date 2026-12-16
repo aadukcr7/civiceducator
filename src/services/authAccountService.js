@@ -5,14 +5,27 @@ function getConcurrentLimiter(req) {
 }
 
 function setAuthenticatedSession(req, user) {
-  req.session.userId = user.id;
-  req.session.username = user.username;
-  req.session.email = user.email;
-
   const limiter = getConcurrentLimiter(req);
-  if (limiter) {
-    limiter.registerSession(req.sessionID);
-  }
+  const previousSessionId = req.sessionID;
+
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+      if (err) {
+        return reject(err);
+      }
+
+      req.session.userId = user.id;
+      req.session.username = user.username;
+      req.session.email = user.email;
+
+      if (limiter) {
+        limiter.unregisterSession(previousSessionId);
+        limiter.registerSession(req.sessionID);
+      }
+
+      resolve();
+    });
+  });
 }
 
 function destroySession(req) {

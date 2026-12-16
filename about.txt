@@ -226,8 +226,8 @@ Security Controls Implemented:
 - Helmet with CSP directives restricting sources
 - Rate limiting (100 requests / 15 minutes per IP)
 - Input validation using express-validator in auth/admin flows
-- Admin access gate based on configured ADMIN_EMAIL
-- Disabled account checks on login
+- Admin access requires an explicitly provisioned database-backed is_admin role
+- Disabled account checks on login and every authenticated request; invalid sessions are destroyed
 - Generic error handling with reduced detail in production
 
 Additional Guardrails:
@@ -346,7 +346,6 @@ Documented variables in README:
 - PORT (default 5000)
 - NODE_ENV (development/production)
 - SESSION_SECRET
-- ADMIN_EMAIL
 - MAX_CONCURRENT_USERS
 - ADAPTIVE_QUIZ_QUESTION_COUNT
 - MAX_PORT_RETRIES
@@ -355,7 +354,6 @@ Observed in runtime code:
 - PORT
 - NODE_ENV
 - SESSION_SECRET
-- ADMIN_EMAIL
 - MAX_CONCURRENT_USERS
 - MAX_PORT_RETRIES
 - DATABASE_PATH (used by database config)

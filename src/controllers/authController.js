@@ -58,7 +58,7 @@ async function register(req, res) {
     }
 
     const newUser = await User.create(username, email, password);
-    setAuthenticatedSession(req, newUser);
+    await setAuthenticatedSession(req, newUser);
 
     return res.redirect('/dashboard');
   } catch (err) {
@@ -106,10 +106,8 @@ async function login(req, res) {
       return renderLogin(res, [{ msg: 'Invalid email or password' }], { email });
     }
 
-    setAuthenticatedSession(req, user);
-
     const returnTo = req.session.returnTo || '/dashboard';
-    delete req.session.returnTo;
+    await setAuthenticatedSession(req, user);
     return res.redirect(returnTo);
   } catch (err) {
     console.error('Login error:', err);
