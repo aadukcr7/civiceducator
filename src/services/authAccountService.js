@@ -15,6 +15,7 @@ function setAuthenticatedSession(req, user) {
       }
 
       req.session.userId = user.id;
+      req.session.authenticatedAt = Date.now();
       req.session.username = user.username;
       req.session.email = user.email;
 

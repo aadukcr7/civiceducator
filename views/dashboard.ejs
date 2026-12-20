@@ -92,7 +92,7 @@
   </div>
 </main>
 
-<script>
+<script nonce="<%= cspNonce %>">
 document.addEventListener('DOMContentLoaded', async () => {
   const listOrEmpty = (items, formatter) => {
     if (!items || items.length === 0) {
@@ -101,6 +101,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     return items.map(formatter).join('');
   };
 
+  const esc = (value) =>
+    String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    })[ch]);
+
   const renderAnalytics = (analytics) => {
     const strengthsList = document.getElementById('strengthsList');
     const weakAreasList = document.getElementById('weakAreasList');
@@ -108,19 +117,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     const topicAnalytics = document.getElementById('topicAnalytics');
 
     strengthsList.innerHTML = listOrEmpty(analytics?.strengths, (item) =>
-      `<li><strong>${item.topic}</strong> — ${item.avgScore}% avg</li>`
+      `<li><strong>${esc(item.topic)}</strong> — ${esc(item.avgScore)}% avg</li>`
     );
 
     weakAreasList.innerHTML = listOrEmpty(analytics?.weakAreas, (item) =>
-      `<li><strong>${item.topic}</strong> — ${item.avgScore}% avg</li>`
+      `<li><strong>${esc(item.topic)}</strong> — ${esc(item.avgScore)}% avg</li>`
     );
 
     if (analytics?.recommendedNextLesson) {
       const recommendation = analytics.recommendedNextLesson;
       recommendedLesson.innerHTML = `
-        <strong>${recommendation.levelTitle}</strong><br>
-        ${recommendation.lessonTitle}<br>
-        <small>${recommendation.reason}</small>
+        <strong>${esc(recommendation.levelTitle)}</strong><br>
+        ${esc(recommendation.lessonTitle)}<br>
+        <small>${esc(recommendation.reason)}</small>
       `;
     } else {
       recommendedLesson.textContent = 'Complete at least one quiz to get a personalized recommendation.';
@@ -138,11 +147,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       card.innerHTML = `
         <div class="card h-100">
           <div class="card-body">
-            <h6 class="card-title mb-2">${topic.topic}</h6>
-            <p class="mb-1"><strong>Attempts:</strong> ${topic.attempts}</p>
-            <p class="mb-1"><strong>Average Score:</strong> ${topic.avgScore !== null ? topic.avgScore + '%' : '--'}</p>
-            <p class="mb-1"><strong>Avg Time/Question:</strong> ${topic.avgSecondsPerQuestion !== null ? topic.avgSecondsPerQuestion + 's' : '--'}</p>
-            <p class="mb-0"><strong>Next Difficulty:</strong> ${topic.nextDifficultyLabel}</p>
+            <h6 class="card-title mb-2">${esc(topic.topic)}</h6>
+            <p class="mb-1"><strong>Attempts:</strong> ${esc(topic.attempts)}</p>
+            <p class="mb-1"><strong>Average Score:</strong> ${topic.avgScore !== null ? esc(topic.avgScore) + '%' : '--'}</p>
+            <p class="mb-1"><strong>Avg Time/Question:</strong> ${topic.avgSecondsPerQuestion !== null ? esc(topic.avgSecondsPerQuestion) + 's' : '--'}</p>
+            <p class="mb-0"><strong>Next Difficulty:</strong> ${esc(topic.nextDifficultyLabel)}</p>
           </div>
         </div>
       `;

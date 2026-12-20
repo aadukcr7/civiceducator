@@ -65,6 +65,19 @@ db.serialize(() => {
     }
   });
 
+  db.all('PRAGMA table_info(users)', (err, columns) => {
+    if (err || !columns) {
+      return;
+    }
+    if (!columns.some((col) => col.name === 'password_changed_at')) {
+      db.run('ALTER TABLE users ADD COLUMN password_changed_at INTEGER NOT NULL DEFAULT 0', (e) => {
+        if (e) {
+          console.error('Error adding password_changed_at column:', e.message);
+        }
+      });
+    }
+  });
+
   // Progress table
   db.run(
     `

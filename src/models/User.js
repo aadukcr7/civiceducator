@@ -1,12 +1,15 @@
 const db = require('../config/database');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+
+const BCRYPT_ROUNDS = 12;
 
 class User {
   // Create a new user
   static async create(username, email, password) {
     return new Promise((resolve, reject) => {
-      // Hash password with 10 salt rounds
-      bcrypt.hash(password, 10, (err, hashedPassword) => {
+      // Hash password with 12 salt rounds
+      bcrypt.hash(password, BCRYPT_ROUNDS, (err, hashedPassword) => {
         if (err) {
           return reject(err);
         }
@@ -52,7 +55,7 @@ class User {
   static async findById(id) {
     return new Promise((resolve, reject) => {
       const sql =
-        'SELECT id, username, email, is_disabled, is_admin, created_at FROM users WHERE id = ?';
+        'SELECT id, username, email, is_disabled, is_admin, password_changed_at, created_at FROM users WHERE id = ?';
       db.get(sql, [id], (err, row) => {
         if (err) {
           return reject(err);
@@ -66,7 +69,7 @@ class User {
   static async listAll() {
     return new Promise((resolve, reject) => {
       const sql =
-        'SELECT id, username, email, is_disabled, created_at FROM users ORDER BY created_at DESC';
+        'SELECT id, username, email, is_disabled, is_admin, created_at FROM users ORDER BY created_at DESC';
       db.all(sql, [], (err, rows) => {
         if (err) {
           return reject(err);
@@ -105,13 +108,13 @@ class User {
   // Update password
   static async updatePassword(userId, plainPassword) {
     return new Promise((resolve, reject) => {
-      bcrypt.hash(plainPassword, 10, (err, hashedPassword) => {
+      bcrypt.hash(plainPassword, BCRYPT_ROUNDS, (err, hashedPassword) => {
         if (err) {
           return reject(err);
         }
 
-        const sql = 'UPDATE users SET password = ? WHERE id = ?';
-        db.run(sql, [hashedPassword, userId], function (updateErr) {
+        const sql = 'UPDATE users SET password = ?, password_changed_at = ? WHERE id = ?';
+        db.run(sql, [hashedPassword, Date.now(), userId], function (updateErr) {
           if (updateErr) {
             return reject(updateErr);
           }
@@ -121,8 +124,29 @@ class User {
     });
   }
 
+  // Cryptographically random temporary password that satisfies the registration rules
   static generateTempPassword() {
-    return Math.random().toString(36).slice(-10) + 'A1!';
+    const lower = 'abcdefghjkmnpqrstuvwxyz';
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const digits = '23456789';
+    const symbols = '!@#$%*?';
+    const pick = (chars) => chars[crypto.randomInt(chars.length)];
+
+    const chars = [pick(upper), pick(digits), pick(symbols)];
+    for (let i = 0; i < 12; i += 1) {
+      chars.push(pick(lower));
+    }
+    // Fisher-Yates shuffle with a CSPRNG
+    for (let i = chars.length - 1; i > 0; i -= 1) {
+      const j = crypto.randomInt(i + 1);
+      [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+    return chars.join('');
+  }
+
+  // Burns the same CPU time as a real check so unknown accounts are not distinguishable by timing
+  static dummyVerify(plainPassword) {
+    return bcrypt.compare(plainPassword, User.DUMMY_HASH);
   }
 
   // Delete user account and related records
@@ -191,5 +215,7 @@ class User {
     });
   }
 }
+
+User.DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
 
 module.exports = User;

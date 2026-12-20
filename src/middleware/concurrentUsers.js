@@ -12,6 +12,17 @@ function createConcurrentUserLimiter(options = {}) {
   }
 
   const sessions = new Map();
+  // Abandoned sessions (tab closed, no logout) must not hold a slot forever
+  const SESSION_TTL_MS = Number(options.sessionTtlMs) || 24 * 60 * 60 * 1000;
+
+  function prune() {
+    const cutoff = Date.now() - SESSION_TTL_MS;
+    for (const [id, seenAt] of sessions) {
+      if (seenAt < cutoff) {
+        sessions.delete(id);
+      }
+    }
+  }
 
   function registerSession(sessionId) {
     if (!sessionId) {
@@ -28,10 +39,12 @@ function createConcurrentUserLimiter(options = {}) {
   }
 
   function isAtCapacity() {
+    prune();
     return sessions.size >= maxUsers;
   }
 
   function getActiveCount() {
+    prune();
     return sessions.size;
   }
 

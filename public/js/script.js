@@ -38,7 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (!allAnswered) {
         e.preventDefault();
-        showToast('<strong>Please answer all questions</strong> before submitting.', 'warning');
+        showToast('Please answer all questions before submitting.', 'warning');
       }
     });
   }
@@ -154,10 +154,26 @@ function showToast(message, type = 'info') {
   const toast = document.createElement('div');
   toast.className = `alert alert-${type} shadow position-fixed bottom-0 end-0 m-3`;
   toast.style.zIndex = 1080;
-  toast.innerHTML = message;
+  toast.textContent = message;
   document.body.appendChild(toast);
 
   setTimeout(() => {
     toast.remove();
   }, 3000);
 }
+
+// Replacements for inline handlers (the CSP no longer allows them)
+document.addEventListener('submit', (event) => {
+  const form = event.target;
+  if (form && form.dataset && form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener('click', (event) => {
+  const link = event.target.closest && event.target.closest('.js-back-to-top');
+  if (link) {
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});

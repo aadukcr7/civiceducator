@@ -28,7 +28,7 @@
             <% users.forEach(user => { %>
               <tr>
                 <td><%= user.id %></td>
-                <td><%= user.username %></td>
+                <td><%= user.username %><% if (user.is_admin) { %> <span class="badge bg-secondary">Admin</span><% } %></td>
                 <td><%= user.email %></td>
                 <td>
                   <% if (user.is_disabled) { %>
