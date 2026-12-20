@@ -3,6 +3,19 @@ const adminLevelsService = require('../services/adminLevelsService');
 const User = require('../models/User');
 const Progress = require('../models/Progress');
 
+function auditLog(req, action, targetId) {
+  console.log(
+    JSON.stringify({
+      type: 'admin-audit',
+      at: new Date().toISOString(),
+      adminId: req.user ? req.user.id : null,
+      action,
+      targetId,
+      ip: req.ip,
+    })
+  );
+}
+
 function validationErrors(req) {
   const errors = validationResult(req);
   return errors.isEmpty() ? null : errors.array();
@@ -45,14 +58,26 @@ async function usersPage(req, res) {
 async function toggleUser(req, res) {
   try {
     const userId = Number(req.params.id);
-    const isDisabled = req.body.is_disabled === '1';
-    await User.setDisabled(userId, !isDisabled);
-    const users = await User.listAll();
+    const target = Number.isInteger(userId) ? await User.findById(userId) : null;
+    if (!target) {
+      return res.status(404).render('404', { error: 'User not found' });
+    }
 
-    return res.render('admin/users', {
-      users,
-      flash: `User ${!isDisabled ? 'disabled' : 'enabled'} successfully.`,
-    });
+    let flash;
+    if (target.id === req.user.id) {
+      flash = 'You cannot disable your own account.';
+    } else if (target.is_admin) {
+      flash = 'Administrator accounts cannot be disabled here.';
+    } else {
+      // Decide from the stored state, never from a value submitted by the browser
+      const nextDisabled = !target.is_disabled;
+      await User.setDisabled(target.id, nextDisabled);
+      auditLog(req, nextDisabled ? 'user.disable' : 'user.enable', target.id);
+      flash = `User ${nextDisabled ? 'disabled' : 'enabled'} successfully.`;
+    }
+
+    const users = await User.listAll();
+    return res.render('admin/users', { users, flash });
   } catch (err) {
     console.error('Admin toggle user error:', err);
     return res.status(500).render('404', { error: 'Unable to update user status' });
@@ -62,13 +87,29 @@ async function toggleUser(req, res) {
 async function resetUserPassword(req, res) {
   try {
     const userId = Number(req.params.id);
+    const target = Number.isInteger(userId) ? await User.findById(userId) : null;
+    if (!target) {
+      return res.status(404).render('404', { error: 'User not found' });
+    }
+    if (target.is_admin && target.id !== req.user.id) {
+      const users = await User.listAll();
+      return res.render('admin/users', {
+        users,
+        flash: 'Administrator passwords cannot be reset here.',
+      });
+    }
+
     const tempPassword = User.generateTempPassword();
-    await User.updatePassword(userId, tempPassword);
+    // updatePassword also stamps password_changed_at, which signs the user out everywhere
+    await User.updatePassword(target.id, tempPassword);
+    auditLog(req, 'user.reset-password', target.id);
     const users = await User.listAll();
 
+    // Shown once on this response only; give it to the user over a private channel
+    res.set('Cache-Control', 'no-store');
     return res.render('admin/users', {
       users,
-      flash: `Temporary password for user ${userId}: ${tempPassword}`,
+      flash: `Temporary password for user ${target.id}: ${tempPassword} (shown once; existing sessions were signed out)`,
     });
   } catch (err) {
     console.error('Admin reset password error:', err);

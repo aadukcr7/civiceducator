@@ -2,7 +2,8 @@ const express = require('express');
 const session = require('express-session');
 const SqliteStore = require('connect-sqlite3')(session);
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const crypto = require('crypto');
+const { globalLimiter } = require('./src/middleware/rateLimiters');
 const csrf = require('csurf');
 const compression = require('compression');
 const morgan = require('morgan');
@@ -44,6 +45,12 @@ if (process.env.NODE_ENV === 'production') {
   app.set('trust proxy', 1);
 }
 
+// Per-request nonce so the few inline <script> blocks can run without 'unsafe-inline'
+app.use((req, res, next) => {
+  res.locals.cspNonce = crypto.randomBytes(16).toString('base64');
+  next();
+});
+
 // Security middleware
 app.use(
   helmet({
@@ -51,7 +58,16 @@ app.use(
       directives: {
         defaultSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
+        scriptSrc: [
+          "'self'",
+          'https://cdn.jsdelivr.net',
+          (req, res) => `'nonce-${res.locals.cspNonce}'`,
+        ],
+        scriptSrcAttr: ["'none'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
         fontSrc: ["'self'", 'https://cdn.jsdelivr.net'],
         imgSrc: ["'self'", 'data:', 'https:'],
       },
@@ -67,13 +83,11 @@ app.use(
   })
 );
 
-// Rate limiting: 100 requests per 15 minutes
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100,
-  message: 'Too many requests from this IP, please try again later.',
-});
-app.use(limiter);
+// Static files are served before rate limiting so page assets do not use up the request budget
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Rate limiting: 300 requests per 15 minutes (credential endpoints have a stricter limiter)
+app.use(globalLimiter);
 
 // Compression middleware
 app.use(compression());
@@ -83,12 +97,13 @@ const morganFormat = process.env.NODE_ENV === 'production' ? 'combined' : 'dev';
 app.use(morgan(morganFormat));
 
 // Body parser middleware
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.urlencoded({ extended: true, limit: '20kb' }));
+app.use(express.json({ limit: '20kb' }));
 
 // Session configuration with SQLite store
 app.use(
   session({
+    name: 'civic.sid',
     store: new SqliteStore({ db: 'civic_education.db' }),
     secret: sessionSecret,
     resave: false,
@@ -105,9 +120,6 @@ app.use(
 // View engine setup
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
-
-// Static files - must come BEFORE CSRF protection
-app.use(express.static(path.join(__dirname, 'public')));
 
 // CSRF protection (must come after session and static files)
 app.use(csrf({ cookie: false }));
@@ -205,7 +217,6 @@ function startServer(port, retryCount = 0) {
   server = app.listen(port, () => {
     console.log(`✓ Civic Education App running on http://localhost:${port}`);
     console.log(`✓ Environment: ${process.env.NODE_ENV || 'development'}`);
-    console.log(`✓ Session Secret configured: ${!!process.env.SESSION_SECRET}`);
   });
 
   server.on('error', (err) => {

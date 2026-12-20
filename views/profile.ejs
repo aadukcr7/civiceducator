@@ -302,7 +302,10 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-          <a href="/auth/logout" class="btn btn-danger">Yes, Log Out</a>
+          <form method="POST" action="/auth/logout" class="d-inline">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-danger">Yes, Log Out</button>
+          </form>
         </div>
       </div>
     </div>

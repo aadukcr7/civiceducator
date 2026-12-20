@@ -12,7 +12,8 @@ function isAuthenticated(req, res, next) {
 
   return User.findById(req.session.userId)
     .then((user) => {
-      if (!user || user.is_disabled) {
+      const issuedAt = Number(req.session.authenticatedAt) || 0;
+      if (!user || user.is_disabled || issuedAt < Number(user.password_changed_at || 0)) {
         return destroySession(req).then(() => res.redirect('/auth/login'));
       }
 

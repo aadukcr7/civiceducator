@@ -1,12 +1,16 @@
 const { askLessonAssistant } = require('../services/chatbotService');
 
+const MAX_QUESTION_LENGTH = 500;
+
 function chatbotPage(req, res) {
   return res.render('chatbot');
 }
 
 async function askChatbot(req, res) {
   try {
-    const question = String(req.body.question || '').trim();
+    const question = String(req.body.question || '')
+      .trim()
+      .slice(0, MAX_QUESTION_LENGTH);
 
     if (!question) {
       return res.status(400).json({

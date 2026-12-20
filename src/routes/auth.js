@@ -15,27 +15,35 @@ const {
   registerValidation,
 } = require('../validators/authValidators');
 
+const { authLimiter } = require('../middleware/rateLimiters');
+
 const router = express.Router();
 
 // Register page (GET)
 router.get('/register', isNotAuthenticated, registerPage);
 
 // Register (POST)
-router.post('/register', isNotAuthenticated, registerValidation, register);
+router.post('/register', authLimiter, isNotAuthenticated, registerValidation, register);
 
 // Login page (GET)
 router.get('/login', isNotAuthenticated, loginPage);
 
 // Login (POST)
-router.post('/login', isNotAuthenticated, loginValidation, login);
+router.post('/login', authLimiter, isNotAuthenticated, loginValidation, login);
 
-// Logout
-router.get('/logout', isAuthenticated, logout);
+// Logout (POST + CSRF token, so other sites cannot log a user out)
+router.post('/logout', isAuthenticated, logout);
 
 // Delete account (authenticated user only)
-router.post('/delete-account', isAuthenticated, credentialValidation, deleteAccount);
+router.post('/delete-account', authLimiter, isAuthenticated, credentialValidation, deleteAccount);
 
 // Reset learning data (authenticated user only)
-router.post('/reset-learning-data', isAuthenticated, credentialValidation, resetLearningData);
+router.post(
+  '/reset-learning-data',
+  authLimiter,
+  isAuthenticated,
+  credentialValidation,
+  resetLearningData
+);
 
 module.exports = router;

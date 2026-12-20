@@ -34,7 +34,7 @@
                     <a class="btn btn-sm btn-outline-primary" href="/admin/levels/<%= level.id %>/edit">Edit</a>
                     <a class="btn btn-sm btn-outline-secondary" href="/admin/levels/<%= level.id %>/lessons">Lessons</a>
                     <a class="btn btn-sm btn-outline-secondary" href="/admin/levels/<%= level.id %>/quiz">Quiz</a>
-                    <form method="POST" action="/admin/levels/<%= level.id %>/delete" onsubmit="return confirm('Delete this level?');">
+                    <form method="POST" action="/admin/levels/<%= level.id %>/delete" data-confirm="Delete this level?">
                       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
                     </form>

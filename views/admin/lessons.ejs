@@ -28,7 +28,7 @@
                 <td>
                   <div class="d-flex flex-wrap gap-2">
                     <a class="btn btn-sm btn-outline-primary" href="/admin/levels/<%= level.id %>/lessons/<%= lesson.id %>/edit">Edit</a>
-                    <form method="POST" action="/admin/levels/<%= level.id %>/lessons/<%= lesson.id %>/delete" onsubmit="return confirm('Delete this lesson?');">
+                    <form method="POST" action="/admin/levels/<%= level.id %>/lessons/<%= lesson.id %>/delete" data-confirm="Delete this lesson?">
                       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
                     </form>

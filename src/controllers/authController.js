@@ -1,6 +1,7 @@
 const { validationResult } = require('express-validator');
 const User = require('../models/User');
 const Progress = require('../models/Progress');
+const loginThrottle = require('../middleware/loginThrottle');
 const {
   destroySession,
   getConcurrentLimiter,
@@ -47,14 +48,20 @@ async function register(req, res) {
 
     const { username, email, password } = req.body;
 
-    const existingUser = await User.findByEmail(email);
-    if (existingUser) {
-      return renderRegister(res, [{ msg: 'Email already registered' }], { username, email });
-    }
-
-    const existingUsername = await User.findByUsername(username);
-    if (existingUsername) {
-      return renderRegister(res, [{ msg: 'Username already taken' }], { username, email });
+    // One combined message so the form does not reveal which of the two already exists
+    const [existingUser, existingUsername] = await Promise.all([
+      User.findByEmail(email),
+      User.findByUsername(username),
+    ]);
+    if (existingUser || existingUsername) {
+      return renderRegister(
+        res,
+        [{ msg: 'That username or email cannot be used. Try different ones.' }],
+        {
+          username,
+          email,
+        }
+      );
     }
 
     const newUser = await User.create(username, email, password);
@@ -91,20 +98,33 @@ async function login(req, res) {
     }
 
     const { email, password } = req.body;
+    const genericError = [{ msg: 'Invalid email or password' }];
+
+    if (loginThrottle.isLocked(email)) {
+      return renderLogin(
+        res,
+        [{ msg: 'Too many failed attempts. Please try again in 15 minutes.' }],
+        { email }
+      );
+    }
+
     const user = await User.findByEmail(email);
 
     if (!user) {
-      return renderLogin(res, [{ msg: 'Invalid email or password' }], { email });
-    }
-
-    if (user.is_disabled) {
-      return renderLogin(res, [{ msg: 'This account is disabled. Contact support.' }], { email });
+      // Same amount of work as a real check, so response time does not reveal the account
+      await User.dummyVerify(password);
+      loginThrottle.recordFailure(email);
+      return renderLogin(res, genericError, { email });
     }
 
     const isPasswordValid = await User.verifyPassword(password, user.password);
-    if (!isPasswordValid) {
-      return renderLogin(res, [{ msg: 'Invalid email or password' }], { email });
+    if (!isPasswordValid || user.is_disabled) {
+      // Disabled accounts get the generic message too, never confirming the account exists
+      loginThrottle.recordFailure(email);
+      return renderLogin(res, genericError, { email });
     }
+
+    loginThrottle.recordSuccess(email);
 
     const returnTo = req.session.returnTo || '/dashboard';
     await setAuthenticatedSession(req, user);
